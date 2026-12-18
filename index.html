@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ကောင်းကောင်းရဲ့ Memory Flip Cards</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+Myanmar:wght@600;800;900&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Fredoka', 'Noto Sans Myanmar', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #c2e9fb, #a1c4fd, #fbc2eb);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-x: hidden;
+  }
+
+  .board {
+    width: 100%;
+    max-width: 680px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 5px solid #fff;
+    border-radius: 30px;
+    padding: 20px;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.14);
+  }
+
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: #5f3dc4;
+  }
+
+  .badges {
+    display: flex;
+    gap: 8px;
+    font-weight: 700;
+  }
+
+  .badge {
+    background: #f1f3f5;
+    color: #212529;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+  }
+
+  .status {
+    text-align: center;
+    min-height: 30px;
+    font-weight: 800;
+    color: #495057;
+    margin-bottom: 14px;
+    font-size: 1.05rem;
+  }
+  .status.good { color: #0ca678; }
+  .status.bad { color: #e84393; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+
+  .card-wrap {
+    aspect-ratio: 3 / 4;
+    perspective: 800px;
+    cursor: pointer;
+  }
+
+  .card-inner {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .card-wrap.flipped .card-inner,
+  .card-wrap.matched .card-inner {
+    transform: rotateY(180deg);
+  }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 18px;
+    border: 3px solid #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+  }
+
+  .card-back {
+    background: linear-gradient(135deg, #7950f2, #9775fa);
+    color: #fff;
+    font-size: 2rem;
+    font-weight: 700;
+  }
+
+  .card-front {
+    transform: rotateY(180deg);
+    background: #fff9db;
+    color: #212529;
+    text-align: center;
+  }
+
+  .card-wrap.matched .card-front {
+    background: #e6fcf5;
+    border-color: #20c997;
+  }
+
+  .card-front svg {
+    width: 68%;
+    height: 62%;
+    margin-bottom: 4px;
+  }
+
+  .char-name {
+    font-size: 0.78rem;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+  }
+
+  .btn-restart {
+    border: 3px solid #fff;
+    border-radius: 18px;
+    padding: 10px 24px;
+    background: linear-gradient(135deg, #ff6b6b, #f06595);
+    color: #fff;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.14);
+  }
+
+  #balloon-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 40;
+    overflow: hidden;
+  }
+
+  .balloon {
+    position: absolute;
+    bottom: -120px;
+    width: 56px;
+    height: 72px;
+    border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
+    animation: floatUp linear forwards;
+  }
+
+  @keyframes floatUp {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(-120vh) rotate(18deg); opacity: 0.9; }
+  }
+
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .card-wrap { aspect-ratio: 4 / 3; }
+  }
+</style>
+</head>
+<body>
+
+<div id="balloon-container"></div>
+
+<div class="board">
+  <div class="top-bar">
+    <div class="title">ကောင်းကောင်းရဲ့ Memory Flip Cards</div>
+    <div class="badges">
+      <div class="badge" id="pairs-badge">တွဲပြီး: ၀ / ၅</div>
+      <div class="badge" id="moves-badge">လှန်မှု: ၀</div>
+    </div>
+  </div>
+
+  <div class="status" id="status">တူတဲ့ ပုံ ၂ ခုကို ရှာပြီး တွဲပါ</div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="actions">
+    <button class="btn-restart" onclick="initGame()">ပြန်စမယ်</button>
+  </div>
+</div>
+
+<script>
+  const mmDigits = ['၀','၁','၂','၃','၄','၅','၆','၇','၈','၉'];
+  const toMM = n => String(n).split('').map(d => mmDigits[d] ?? d).join('');
+
+  const characters = [
+    {
+      id: 'mermaid',
+      name: 'ရေသူမ',
+      svg: `<svg viewBox="0 0 100 100">
+        <circle cx="50" cy="34" r="20" fill="#ffdfd3"/>
+        <path d="M28 32 Q50 6 72 32 Q78 65 65 88 L35 88 Q22 65 28 32 Z" fill="#ff4d94" opacity="0.9"/>
+        <circle cx="50" cy="34" r="17" fill="#ffdfd3"/>
+        <circle cx="43" cy="33" r="3" fill="#1e293b"/>
+        <circle cx="57" cy="33" r="3" fill="#1e293b"/>
+        <path d="M44 42 Q50 47 56 42" fill="none" stroke="#d90429" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M36 58 Q50 68 64 58 L58 94 Q50 99 42 94 Z" fill="#00b4d8"/>
+      </svg>`
+    },
+    {
+      id: 'spiderman',
+      name: 'Spider-Man',
+      svg: `<svg viewBox="0 0 100 100">
+        <circle cx="50" cy="52" r="34" fill="#e63946"/>
+        <path d="M50 18 L50 86 M16 52 L84 52 M26 28 L74 76 M74 28 L26 76" stroke="#1d3557" stroke-width="2" opacity="0.7"/>
+        <path d="M24 46 Q38 40 45 55 Q32 62 24 46 Z" fill="#ffffff" stroke="#1d3557" stroke-width="3"/>
+        <path d="M76 46 Q62 40 55 55 Q68 62 76 46 Z" fill="#ffffff" stroke="#1d3557" stroke-width="3"/>
+      </svg>`
+    },
+    {
+      id: 'superman',
+      name: 'Superman',
+      svg: `<svg viewBox="0 0 100 100">
+        <polygon points="16,24 84,24 72,56 50,88 28,56" fill="#ffbe0b" stroke="#1d4ed8" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M28 38 L72 38 L64 49 L38 49 L58 64 L48 76 L26 52" fill="#dc2626"/>
+      </svg>`
+    },
+    {
+      id: 'labubu',
+      name: 'Labubu',
+      svg: `<svg viewBox="0 0 100 100">
+        <ellipse cx="32" cy="24" rx="9" ry="20" transform="rotate(-18 32 24)" fill="#8d6e63"/>
+        <ellipse cx="68" cy="24" rx="9" ry="20" transform="rotate(18 68 24)" fill="#8d6e63"/>
+        <circle cx="50" cy="58" r="30" fill="#a1887f"/>
+        <ellipse cx="50" cy="63" rx="21" ry="17" fill="#ffe0cc"/>
+        <circle cx="40" cy="56" r="5" fill="#1e293b"/>
+        <circle cx="60" cy="56" r="5" fill="#1e293b"/>
+        <path d="M40 70 L45 65 L50 70 L55 65 L60 70" fill="none" stroke="#1e293b" stroke-width="2.5"/>
+      </svg>`
+    },
+    {
+      id: 'batman',
+      name: 'Batman',
+      svg: `<svg viewBox="0 0 100 100">
+        <ellipse cx="50" cy="54" rx="38" ry="22" fill="#ffbe0b" stroke="#111827" stroke-width="4"/>
+        <path d="M24 52 Q36 38 45 48 L48 36 L52 36 L55 48 Q64 38 76 52 Q64 62 54 68 L50 62 L46 68 Q36 62 24 52 Z" fill="#111827"/>
+      </svg>`
+    }
+  ];
+
+  const voiceFiles = {
+    good: './correct.mp3',
+    bad: './wrong.mp3',
+    win: './win.mp3'
+  };
+  let currentAudio = null;
+  let audioCtx = null;
+
+  function playTone(type) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const notes = type === 'good' ? [523.25, 659.25, 783.99] : [300, 220];
+    notes.forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type === 'good' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, now + i * 0.12);
+      gain.gain.setValueAtTime(0.18, now + i * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.24);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.12);
+      osc.stop(now + i * 0.12 + 0.25);
+    });
+  }
+
+  function speakFeedback(type) {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+    }
+    const src = voiceFiles[type];
+    if (!src) return;
+    const audio = new Audio(src);
+    currentAudio = audio;
+    audio.play().catch(() => playTone(type));
+  }
+
+  let firstCard = null;
+  let secondCard = null;
+  let lockBoard = false;
+  let matchedCount = 0;
+  let moves = 0;
+
+  function initGame() {
+    firstCard = null;
+    secondCard = null;
+    lockBoard = false;
+    matchedCount = 0;
+    moves = 0;
+    document.getElementById('balloon-container').innerHTML = '';
+    document.getElementById('pairs-badge').textContent = 'တွဲပြီး: ၀ / ၅';
+    document.getElementById('moves-badge').textContent = 'လှန်မှု: ၀';
+    const status = document.getElementById('status');
+    status.textContent = 'တူတဲ့ ပုံ ၂ ခုကို ရှာပြီး တွဲပါ';
+    status.className = 'status';
+
+    const deck = [...characters, ...characters].sort(() => Math.random() - 0.5);
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+
+    deck.forEach(item => {
+      const wrap = document.createElement('div');
+      wrap.className = 'card-wrap';
+      wrap.dataset.id = item.id;
+      wrap.innerHTML = `
+        <div class="card-inner">
+          <div class="card-face card-back">?</div>
+          <div class="card-face card-front">
+            ${item.svg}
+            <div class="char-name">${item.name}</div>
+          </div>
+        </div>`;
+      wrap.onclick = () => flipCard(wrap);
+      grid.appendChild(wrap);
+    });
+  }
+
+  function flipCard(card) {
+    if (lockBoard || card === firstCard || card.classList.contains('matched')) return;
+
+    card.classList.add('flipped');
+
+    if (!firstCard) {
+      firstCard = card;
+      return;
+    }
+
+    secondCard = card;
+    moves++;
+    document.getElementById('moves-badge').textContent = `လှန်မှု: ${toMM(moves)}`;
+    checkMatch();
+  }
+
+  function checkMatch() {
+    const status = document.getElementById('status');
+    const isMatch = firstCard.dataset.id === secondCard.dataset.id;
+
+    if (isMatch) {
+      firstCard.classList.add('matched');
+      secondCard.classList.add('matched');
+      matchedCount++;
+      document.getElementById('pairs-badge').textContent = `တွဲပြီး: ${toMM(matchedCount)} / ၅`;
+      status.textContent = 'ကောင်းကောင်းက တော်လိုက်တာ!';
+      status.className = 'status good';
+      speakFeedback('good');
+      resetTurn();
+
+      if (matchedCount === characters.length) {
+        status.textContent = 'အားလုံး တွဲပြီးသွားပြီ! ဂုဏ်ယူပါတယ် ကောင်းကောင်းရေ';
+        setTimeout(() => {
+          speakFeedback('win');
+          launchBalloons();
+        }, 450);
+      }
+    } else {
+      lockBoard = true;
+      status.textContent = 'ထပ်ကြိုးစားပါဦး ကောင်းကောင်းရေ';
+      status.className = 'status bad';
+      speakFeedback('bad');
+      const a = firstCard;
+      const b = secondCard;
+      setTimeout(() => {
+        a.classList.remove('flipped');
+        b.classList.remove('flipped');
+        resetTurn();
+      }, 950);
+    }
+  }
+
+  function resetTurn() {
+    firstCard = null;
+    secondCard = null;
+    lockBoard = false;
+  }
+
+  function launchBalloons() {
+    const container = document.getElementById('balloon-container');
+    const colors = ['#ff4d94', '#ffbe0b', '#00b4d8', '#43e97b', '#9d4edd', '#fb5607'];
+    for (let i = 0; i < 32; i++) {
+      const b = document.createElement('div');
+      b.className = 'balloon';
+      b.style.left = Math.random() * 92 + '%';
+      b.style.background = colors[Math.floor(Math.random() * colors.length)];
+      b.style.animationDuration = (Math.random() * 2.5 + 3.5) + 's';
+      b.style.animationDelay = (Math.random() * 1.4) + 's';
+      container.appendChild(b);
+    }
+  }
+
+  initGame();
+</script>
+</body>
+</html>
